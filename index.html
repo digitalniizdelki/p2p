@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prenos – pošlji veliko datoteko neposredno</title>
+<style>
+:root{--bg:#e8edf1;--card:#fff;--ink:#16222c;--mut:#5b6b78;--ac:#0e7a6b;--acd:#0a5a4f;--line:#cfd8df;--err:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--card:#18222a;--ink:#e6edf2;--mut:#93a4b1;--ac:#2fb5a1;--acd:#5fd3c1;--line:#2b3944;--err:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:560px}
+h1{font-size:28px;margin:8px 0 4px;letter-spacing:-.3px}
+.sub{color:var(--mut);margin:0 0 20px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{flex:1;padding:12px;border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-selected=true]{border-color:var(--ac);background:var(--ac);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:30px 16px;text-align:center;cursor:pointer;color:var(--mut)}
+.drop:hover,.drop.on{border-color:var(--ac);color:var(--ink)}
+button.main{width:100%;padding:13px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600;cursor:pointer;margin-top:12px}
+button.main:hover{background:var(--acd)}
+button.main:disabled{opacity:.5;cursor:default}
+button.sec{padding:8px 12px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;font:inherit;cursor:pointer}
+input[type=text]{width:100%;padding:13px;font:600 22px/1 ui-monospace,Consolas,monospace;letter-spacing:4px;text-align:center;border:2px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);text-transform:uppercase}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.code{font:700 36px/1 ui-monospace,Consolas,monospace;letter-spacing:6px;text-align:center;padding:14px;background:var(--bg);border-radius:10px;margin:8px 0}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.row input{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:14px ui-monospace,Consolas,monospace}
+.file{display:flex;justify-content:space-between;gap:12px;font-weight:600;word-break:break-all}
+.file span:last-child{color:var(--mut);white-space:nowrap;font-weight:400}
+.bar{height:14px;background:var(--bg);border-radius:7px;overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+.stat{display:flex;justify-content:space-between;color:var(--mut);font-size:14px}
+.msg{margin:12px 0 0;color:var(--mut);font-size:14px}
+.msg.err{color:var(--err);font-weight:600}
+.hide{display:none}
+.warn{font-size:14px;color:var(--err);margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Prenos</h1>
+<p class="sub">Datoteka gre neposredno iz vašega brskalnika v brskalnik prejemnika. Ne nalaga se na noben strežnik.</p>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tSend" aria-selected="true">Pošiljam</button>
+  <button class="tab" role="tab" id="tRecv" aria-selected="false">Prejemam</button>
+</div>
+
+<section class="card" id="pSend">
+  <div id="sPick">
+    <div class="drop" id="drop" tabindex="0">Kliknite ali povlecite datoteko sem<br><small>Velikost ni omejena</small></div>
+    <input type="file" id="fileIn" class="hide">
+  </div>
+  <div id="sInfo" class="hide">
+    <div class="file"><span id="sName"></span><span id="sSize"></span></div>
+    <p class="msg">Kodo ali povezavo pošljite prejemniku. Ta stran mora ostati odprta do konca prenosa.</p>
+    <div class="code" id="code">…</div>
+    <div class="row"><input id="link" readonly><button class="sec" id="copy">Kopiraj</button></div>
+  </div>
+  <div id="sProg" class="hide">
+    <div class="bar"><i id="sBar"></i></div>
+    <div class="stat"><span id="sPct">0 %</span><span id="sSpd"></span></div>
+  </div>
+  <p class="msg" id="sMsg"></p>
+</section>
+
+<section class="card hide" id="pRecv">
+  <div id="rConn">
+    <label for="codeIn" class="msg" style="margin:0 0 8px;display:block">Vnesite kodo, ki ste jo dobili</label>
+    <input type="text" id="codeIn" maxlength="6" autocomplete="off" placeholder="ABC123">
+    <button class="main" id="btnConn">Poveži</button>
+  </div>
+  <div id="rOffer" class="hide">
+    <div class="file"><span id="rName"></span><span id="rSize"></span></div>
+    <button class="main" id="btnAcc">Sprejmi in shrani</button>
+    <p class="warn hide" id="rWarn"></p>
+  </div>
+  <div id="rProg" class="hide">
+    <div class="bar"><i id="rBar"></i></div>
+    <div class="stat"><span id="rPct">0 %</span><span id="rSpd"></span></div>
+  </div>
+  <p class="msg" id="rMsg"></p>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const CHUNK=64*1024, WINDOW=32*1024*1024, ACK_EVERY=4*1024*1024, BUF_MAX=4*1024*1024;
+const PREFIX='prenos-';
+const fmt=b=>{const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?(b<10?2:1):0)+' '+u[i]};
+const rnd=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(6));for(const x of r)s+=a[x%a.length];return s};
+let wake=null;
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+function release(){try{wake&&wake.release()}catch(e){}}
+function say(id,t,err){const e=$(id);e.textContent=t;e.className='msg'+(err?' err':'')}
+window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
+let busy=false;
+
+/* zavihki */
+function tab(send){
+  $('tSend').setAttribute('aria-selected',send);$('tRecv').setAttribute('aria-selected',!send);
+  $('pSend').classList.toggle('hide',!send);$('pRecv').classList.toggle('hide',send);
+}
+$('tSend').onclick=()=>tab(true);$('tRecv').onclick=()=>tab(false);
+
+/* ---------- POŠILJATELJ ---------- */
+let file=null, peerS=null;
+$('drop').onclick=()=>$('fileIn').click();
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')$('fileIn').click()};
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};
+$('drop').ondragleave=()=>$('drop').classList.remove('on');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');if(e.dataTransfer.files[0])pick(e.dataTransfer.files[0])};
+$('fileIn').onchange=e=>{if(e.target.files[0])pick(e.target.files[0])};
+$('copy').onclick=()=>{navigator.clipboard.writeText($('link').value);$('copy').textContent='Kopirano'; setTimeout(()=>$('copy').textContent='Kopiraj',1500)};
+
+function pick(f){
+  file=f;$('sPick').classList.add('hide');$('sInfo').classList.remove('hide');
+  $('sName').textContent=f.name;$('sSize').textContent=fmt(f.size);
+  startHost();
+}
+function startHost(){
+  const code=rnd();
+  peerS=new Peer(PREFIX+code);
+  peerS.on('open',()=>{
+    $('code').textContent=code;
+    $('link').value=location.href.split('#')[0]+'#'+code;
+    say('sMsg','Čakam na prejemnika …');
+    keepAwake();
+  });
+  peerS.on('error',e=>{
+    if(e.type==='unavailable-id'){peerS.destroy();startHost()}
+    else say('sMsg','Napaka povezave: '+e.type,true);
+  });
+  peerS.on('connection',conn=>{
+    if(busy){conn.close();return}
+    conn.on('open',()=>{
+      say('sMsg','Prejemnik je povezan. Čakam, da sprejme datoteko …');
+      conn.send(JSON.stringify({t:'meta',name:file.name,size:file.size,type:file.type}));
+    });
+    conn.on('data',d=>{
+      if(typeof d!=='string')return;
+      const m=JSON.parse(d);
+      if(m.t==='accept')sendFile(conn);
+      else if(m.t==='ack')acked=m.n;
+      else if(m.t==='done'){finish()}
+      else if(m.t==='decline')say('sMsg','Prejemnik je zavrnil prenos.',true);
+    });
+    conn.on('close',()=>{if(busy){busy=false;release();say('sMsg','Povezava je prekinjena. Prenos ni končan.',true)}});
+  });
+}
+let acked=0, sentTotal=0;
+async function sendFile(conn){
+  busy=true;acked=0;sentTotal=0;
+  $('sInfo').classList.add('hide');$('sProg').classList.remove('hide');
+  say('sMsg','Pošiljam …');
+  const dc=conn.dataChannel;dc.bufferedAmountLowThreshold=1024*1024;
+  const t0=performance.now();let lastUI=0;
+  try{
+    for(let off=0;off<file.size;off+=CHUNK){
+      if(!busy)return;
+      while(sentTotal-acked>WINDOW){await new Promise(r=>setTimeout(r,20));if(!busy)return}
+      if(dc.bufferedAmount>BUF_MAX){await new Promise(r=>dc.addEventListener('bufferedamountlow',r,{once:true}))}
+      const buf=await file.slice(off,off+CHUNK).arrayBuffer();
+      conn.send(buf);sentTotal+=buf.byteLength;
+      const now=performance.now();
+      if(now-lastUI>250){lastUI=now;progress('s',Math.max(0,sentTotal-dc.bufferedAmount),file.size,t0)}
+    }
+    conn.send(JSON.stringify({t:'end'}));
+    say('sMsg','Vse poslano, čakam na potrditev prejemnika …');
+  }catch(e){busy=false;release();say('sMsg','Napaka pri pošiljanju: '+e.message,true)}
+}
+function finish(){busy=false;release();$('sBar').style.width='100%';$('sPct').textContent='100 %';say('sMsg','Končano. Prejemnik ima celotno datoteko.')}
+
+/* ---------- PREJEMNIK ---------- */
+let peerR=null, connR=null, meta=null, writer=null, chunks=[], got=0, lastAck=0, q=Promise.resolve(), t0r=0, lastUIr=0;
+const hasFS='showSaveFilePicker' in window;
+$('codeIn').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+$('codeIn').onkeydown=e=>{if(e.key==='Enter')$('btnConn').click()};
+$('btnConn').onclick=()=>{
+  const code=$('codeIn').value.trim();
+  if(code.length<6){say('rMsg','Koda ima 6 znakov.',true);return}
+  say('rMsg','Povezujem se …');$('btnConn').disabled=true;
+  peerR=new Peer();
+  peerR.on('error',e=>{$('btnConn').disabled=false;say('rMsg',e.type==='peer-unavailable'?'Kode ni mogoče najti. Preverite kodo in ali je pošiljatelj na spletu.':'Napaka povezave: '+e.type,true)});
+  peerR.on('open',()=>{
+    connR=peerR.connect(PREFIX+code,{reliable:true,serialization:'raw'});
+    connR.on('data',onData);
+    connR.on('close',()=>{if(busy){busy=false;release();say('rMsg','Povezava je prekinjena. Prenos ni končan.',true)}});
+  });
+};
+function onData(d){
+  if(typeof d==='string'){
+    const m=JSON.parse(d);
+    if(m.t==='meta'){
+      meta=m;$('rConn').classList.add('hide');$('rOffer').classList.remove('hide');
+      $('rName').textContent=m.name;$('rSize').textContent=fmt(m.size);say('rMsg','');
+      if(!hasFS){const w=$('rWarn');w.classList.remove('hide');
+        w.textContent=m.size>1.5*1024*1024*1024?'Ta brskalnik ne more shraniti tako velike datoteke. Uporabite Chrome ali Edge na računalniku.':'Ta brskalnik shranjuje datoteko šele na koncu in porabi veliko pomnilnika. Za velike datoteke uporabite Chrome ali Edge.';
+        if(m.size>1.5*1024*1024*1024)$('btnAcc').disabled=true}
+    }else if(m.t==='end'){endRecv()}
+    return;
+  }
+  if(!writer&&!meta)return;
+  const buf=d instanceof ArrayBuffer?d:(d.buffer?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d);
+  got+=buf.byteLength;
+  if(writer){q=q.then(()=>writer.write(buf))}else{chunks.push(buf)}
+  if(got-lastAck>=ACK_EVERY){lastAck=got;connR.send(JSON.stringify({t:'ack',n:got}))}
+  const now=performance.now();
+  if(now-lastUIr>250){lastUIr=now;progress('r',got,meta.size,t0r)}
+}
+$('btnAcc').onclick=async()=>{
+  try{
+    if(hasFS){
+      const h=await showSaveFilePicker({suggestedName:meta.name});
+      writer=await h.createWritable();
+    }
+  }catch(e){return} // preklic izbire
+  busy=true;got=0;lastAck=0;chunks=[];q=Promise.resolve();t0r=performance.now();
+  $('rOffer').classList.add('hide');$('rProg').classList.remove('hide');
+  say('rMsg','Prejemam …');keepAwake();
+  connR.send(JSON.stringify({t:'accept'}));
+};
+async function endRecv(){
+  try{
+    await q;
+    if(writer){await writer.close()}
+    else{
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:meta.type||'application/octet-stream'}));
+      a.download=meta.name;document.body.appendChild(a);a.click();a.remove();chunks=[];
+    }
+    busy=false;release();
+    $('rBar').style.width='100%';$('rPct').textContent='100 %';
+    say('rMsg','Končano. Datoteka je shranjena kot ena celota: '+meta.name);
+    connR.send(JSON.stringify({t:'done'}));
+  }catch(e){busy=false;release();say('rMsg','Napaka pri shranjevanju: '+e.message,true)}
+}
+
+/* skupno: napredek */
+function progress(p,done,total,t0){
+  const pct=total?Math.min(100,done/total*100):100;
+  $(p+'Bar').style.width=pct+'%';$(p+'Pct').textContent=pct.toFixed(1)+' % · '+fmt(done)+' od '+fmt(total);
+  const s=(performance.now()-t0)/1000;const sp=done/Math.max(s,.001);
+  const eta=sp>0?Math.round((total-done)/sp):0;
+  $(p+'Spd').textContent=fmt(sp)+'/s · še '+(eta>3600?Math.floor(eta/3600)+' h '+Math.floor(eta%3600/60)+' min':eta>60?Math.floor(eta/60)+' min '+(eta%60)+' s':eta+' s');
+}
+
+/* povezava s kodo odpre zavihek Prejemam */
+if(location.hash.length===7){tab(false);$('codeIn').value=location.hash.slice(1).toUpperCase()}
+</script>
+</body>
+</html>
